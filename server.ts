@@ -1,3 +1,18 @@
+/**
+ * FrameCut Backend Server (Express + WebSockets + FFmpeg + Gemini AI)
+ *
+ * HOSTING:
+ * - Production Host: Railway (`https://framecut-production.up.railway.app`)
+ * - Container: `Dockerfile` (node:22-bookworm-slim + system ffmpeg) & `railway.toml`
+ * - Health Check: `GET /api/health`
+ *
+ * DATABASE & STORAGE ARCHITECTURE:
+ * - No external SQL/NoSQL database is attached right now.
+ * - Auth: Google/YouTube OAuth 2.0 via Firebase Authentication (`animesh-3e022`).
+ * - Client Media/Tokens: Browser `sessionStorage` & in-memory Blob URLs.
+ * - Server Sessions: In-memory `Map` (`twitchSessions`, `liveChunkFiles`) — resets on restart.
+ * - Transcoding Scratch: Ephemeral `os.tmpdir()` cleaned up after FFmpeg runs.
+ */
 import 'dotenv/config';
 import express from 'express';
 import type { NextFunction, Request, Response } from 'express';
