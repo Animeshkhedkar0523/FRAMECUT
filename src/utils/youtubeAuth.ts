@@ -177,25 +177,40 @@ export function clearYouTubeSession() {
 export async function linkYouTubeWithToken(manualToken: string): Promise<LinkedYouTubeChannel> {
   let cleanToken = manualToken.trim();
 
-  // 1. If user copied the whole JSON response block from Step 2 of OAuth Playground
-  if (cleanToken.includes('{') && cleanToken.includes('}')) {
-    try {
-      const parsed = JSON.parse(cleanToken);
-      if (parsed.access_token) {
-        cleanToken = String(parsed.access_token).trim();
+  // 1. If user copied the JSON response block (with or without HTTP headers from OAuth Playground)
+  if (cleanToken.includes('"access_token"')) {
+    const match = cleanToken.match(/"access_token"\s*:\s*"([^"]+)"/i);
+    if (match && match[1]) {
+      cleanToken = match[1].trim();
+    } else if (cleanToken.includes('{') && cleanToken.includes('}')) {
+      try {
+        const jsonStart = cleanToken.indexOf('{');
+        const jsonEnd = cleanToken.lastIndexOf('}');
+        const parsed = JSON.parse(cleanToken.slice(jsonStart, jsonEnd + 1));
+        if (parsed.access_token) {
+          cleanToken = String(parsed.access_token).trim();
+        }
+      } catch {
+        // Fallback to regex extraction below
       }
-    } catch {
-      const match = cleanToken.match(/"access_token"\s*:\s*"([^"]+)"/i);
-      if (match && match[1]) {
-        cleanToken = match[1].trim();
-      }
+    }
+  } else {
+    // Extract direct ya29. token if pasted inside surrounding text
+    const yaMatch = cleanToken.match(/ya29\.[A-Za-z0-9._-]+/);
+    if (yaMatch && yaMatch[0] && !cleanToken.startsWith('ya29.')) {
+      cleanToken = yaMatch[0];
     }
   }
 
-  // 2. Detect if user accidentally pasted an Authorization Code instead of Access Token
+  // 2. Detect if user accidentally pasted an Authorization Code or Refresh Token instead of Access Token
   if (cleanToken.startsWith('4/') || cleanToken.startsWith('4%2F')) {
     throw new YouTubeApiError(
-      'You entered an Authorization Code (starts with "4/"). In Google OAuth Playground, click "Exchange authorization code for tokens" in Step 2, then copy the Access Token (starts with "ya29.").'
+      'You entered an Authorization Code (starts with "4/"). In Google OAuth Playground, expand Step 2, click "Exchange authorization code for tokens", then copy the Access Token (starts with "ya29.").'
+    );
+  }
+  if (cleanToken.startsWith('1//')) {
+    throw new YouTubeApiError(
+      'You pasted the Refresh Token (starts with "1//"). Instead, copy the "Access token" field (starts with "ya29.") from Step 2 in Google OAuth Playground.'
     );
   }
 
